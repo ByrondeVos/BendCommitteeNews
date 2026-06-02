@@ -1,0 +1,88 @@
+---
+import { getCollection } from 'astro:content';
+import Layout from '../layouts/Layout.astro';
+import type { CollectionEntry } from 'astro:content';
+
+const all = await getCollection('committees');
+const active = all.filter((c) => c.data.active);
+const inactive = all.filter((c) => !c.data.active);
+
+function bucket(c: CollectionEntry<'committees'>): string {
+  const cad = (c.data.cadence ?? '').toLowerCase();
+  if (!cad || cad.includes('unclear')) return 'Schedule to be confirmed';
+  if (cad.includes('quarter')) return 'Quarterly';
+  if (cad.includes('month')) return 'Monthly';
+  if (cad.includes('week') || cad.includes('day')) return 'Recurring (set weekdays)';
+  return 'Schedule to be confirmed';
+}
+
+const order = [
+  'Recurring (set weekdays)',
+  'Monthly',
+  'Quarterly',
+  'Schedule to be confirmed',
+];
+const groups = order
+  .map((label) => ({ label, items: active.filter((c) => bucket(c) === label) }))
+  .filter((g) => g.items.length > 0);
+---
+
+<Layout title="Meeting Schedule — Central Oregon Transportation Meetings">
+  <section class="hero compact">
+    <h1>Schedule</h1>
+    <p class="lede">
+      When these bodies meet. Specific dates, agendas, and recording links will
+      be added automatically in Phase 2 — for now, this is the recurring
+      pattern.
+    </p>
+  </section>
+
+  {
+    groups.map((g) => (
+      <section class="sched-group">
+        <h2>{g.label}</h2>
+        <table class="sched-table">
+          <thead>
+            <tr>
+              <th>Body</th>
+              <th>When</th>
+              <th>Time</th>
+              <th>Jurisdiction</th>
+            </tr>
+          </thead>
+          <tbody>
+            {g.items.map((c) => (
+              <tr>
+                <td>
+                  <a href={`/committees/${c.id}/`}>
+                    {c.data.acronym ? c.data.acronym + ' — ' : ''}
+                    {c.data.name}
+                  </a>
+                </td>
+                <td>{c.data.cadence ?? '—'}</td>
+                <td>{c.data.time ?? '—'}</td>
+                <td>{c.data.jurisdiction}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+    ))
+  }
+
+  {
+    inactive.length > 0 && (
+      <section class="sched-group muted-group">
+        <h2>No longer active</h2>
+        <ul>
+          {inactive.map((c) => (
+            <li>
+              {c.data.acronym ? c.data.acronym + ' — ' : ''}
+              {c.data.name}
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+  }
+</Layout>

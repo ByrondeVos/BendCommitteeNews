@@ -1,0 +1,69 @@
+---
+import Layout from '../layouts/Layout.astro';
+
+const cityResources = [
+  {
+    label: 'City of Bend — Construction projects (all)',
+    url: 'https://bendoregon.gov/construction-projects/',
+  },
+  {
+    label: 'Neff Pedestrian & Bicycle Improvements project',
+    url: 'https://bendoregon.gov/construction-projects/neff-pedestrian-bicycle-improvements/',
+  },
+];
+---
+
+<Layout title="About — Central Oregon Transportation Meetings">
+  <section class="hero compact">
+    <h1>About this project</h1>
+  </section>
+
+  <div class="prose narrow">
+    <p>
+      Decisions about how we bike, walk, ride transit, and drive in Central
+      Oregon get made across many different public bodies — city councils,
+      county commissioners, advisory committees, and regional organizations.
+      Keeping track of all of them, and catching an agenda before the meeting
+      happens, is hard.
+    </p>
+    <p>
+      This site gathers those meetings into one place so residents and advocates
+      can see what's coming up, read the agendas, and watch the recordings —
+      without hunting across a dozen websites and email lists.
+    </p>
+
+    <h2>What's here today</h2>
+    <p>
+      A directory of the bodies that shape transportation in the region, with
+      their meeting schedules and links to official agendas and recordings.
+    </p>
+
+    <h2>What's coming</h2>
+    <ul>
+      <li>Automatic tracking of upcoming meeting dates and agendas as they're published.</li>
+      <li>Plain-language summaries of agendas and meetings.</li>
+      <li>Subscribe by RSS or email digest, so nothing slips through the cracks.</li>
+    </ul>
+
+    <h2>Suggest a meeting</h2>
+    <p>
+      Know of a body we're missing, or have a link for one marked "Link needed"?
+      We'd love the help adding it.
+    </p>
+
+    <h2>Other city resources</h2>
+    <p>
+      The City of Bend also publishes project-level updates and email listservs
+      that aren't always easy to find in one place:
+    </p>
+    <ul>
+      {
+        cityResources.map((r) => (
+          <li>
+            <a href={r.url} target="_blank" rel="noopener">{r.label} &nearr;</a>
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+</Layout>

@@ -1,0 +1,65 @@
+---
+import type { CollectionEntry } from 'astro:content';
+
+interface Props {
+  committee: CollectionEntry<'committees'>;
+}
+
+const { committee } = Astro.props;
+const d = committee.data;
+const hasLink = d.links.length > 0;
+const search = `${d.name} ${d.acronym ?? ''} ${d.tags.join(' ')} ${d.jurisdiction}`.toLowerCase();
+---
+
+<article class="card" data-jurisdiction={d.jurisdiction} data-search={search}>
+  <div class="card-top">
+    <span class="badge badge-jur">{d.jurisdiction}</span>
+    {!d.active && <span class="badge badge-inactive">Inactive</span>}
+  </div>
+
+  <h2 class="card-title">
+    <a href={`/committees/${committee.id}/`}>
+      {d.acronym && <span class="acronym">{d.acronym}</span>}{d.name}
+    </a>
+  </h2>
+
+  <dl class="card-meta">
+    {
+      d.cadence && (
+        <>
+          <dt>When</dt>
+          <dd>{d.cadence}{d.time ? `, ${d.time}` : ''}</dd>
+        </>
+      )
+    }
+    {
+      d.recordings && (
+        <>
+          <dt>Records</dt>
+          <dd>{d.recordings}</dd>
+        </>
+      )
+    }
+  </dl>
+
+  {
+    d.tags.length > 0 && (
+      <ul class="tags">
+        {d.tags.map((t) => <li class="tag">{t}</li>)}
+      </ul>
+    )
+  }
+
+  <div class="card-foot">
+    <a class="details-link" href={`/committees/${committee.id}/`}>Details &rarr;</a>
+    {
+      hasLink ? (
+        <a class="ext-link" href={d.links[0].url} target="_blank" rel="noopener">
+          {d.links[0].label} &nearr;
+        </a>
+      ) : (
+        <span class="link-needed">Link needed</span>
+      )
+    }
+  </div>
+</article>

@@ -1,0 +1,77 @@
+---
+import { getCollection, render } from 'astro:content';
+import Layout from '../../layouts/Layout.astro';
+
+export async function getStaticPaths() {
+  const committees = await getCollection('committees');
+  return committees.map((committee) => ({
+    params: { slug: committee.id },
+    props: { committee },
+  }));
+}
+
+const { committee } = Astro.props;
+const d = committee.data;
+const { Content } = await render(committee);
+const heading = `${d.acronym ? d.acronym + ' — ' : ''}${d.name}`;
+---
+
+<Layout title={heading} description={`Meeting information for ${d.name} in Central Oregon.`}>
+  <p class="breadcrumb"><a href="/">&larr; All meetings</a></p>
+
+  <header class="detail-head">
+    <div class="card-top">
+      <span class="badge badge-jur">{d.jurisdiction}</span>
+      <span class="badge badge-type">{d.type}</span>
+      {!d.active && <span class="badge badge-inactive">Inactive</span>}
+    </div>
+    <h1>{d.acronym && <span class="acronym-lg">{d.acronym}</span>}{d.name}</h1>
+    {
+      d.tags.length > 0 && (
+        <ul class="tags">{d.tags.map((t) => <li class="tag">{t}</li>)}</ul>
+      )
+    }
+  </header>
+
+  <div class="detail-body">
+    <div class="prose"><Content /></div>
+
+    <aside class="detail-aside">
+      <h2 class="aside-title">Meeting details</h2>
+      <dl class="info">
+        <dt>Jurisdiction</dt><dd>{d.jurisdiction}</dd>
+        <dt>Schedule</dt><dd>{d.cadence ?? 'To be confirmed'}</dd>
+        <dt>Time</dt><dd>{d.time ?? '—'}</dd>
+        <dt>Agenda posted ahead?</dt><dd>{d.agendaAhead ?? 'Unknown'}</dd>
+        <dt>Recordings</dt><dd>{d.recordings ?? 'Unknown'}</dd>
+      </dl>
+      {d.note && <p class="note">{d.note}</p>}
+
+      <h2 class="aside-title">Links</h2>
+      {
+        d.links.length > 0 ? (
+          <ul class="link-list">
+            {d.links.map((l) => (
+              <li>
+                <a href={l.url} target="_blank" rel="noopener">{l.label} &nearr;</a>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p class="link-needed">No official link on file yet — help us add one.</p>
+        )
+      }
+    </aside>
+  </div>
+
+  <section class="upcoming">
+    <h2>Upcoming meetings</h2>
+    <div class="placeholder">
+      <p>
+        <strong>Coming soon.</strong> Automatic tracking of agendas, dates, and
+        recordings for this body is planned for Phase 2 — pulled from official
+        sources and city listservs as they're published.
+      </p>
+    </div>
+  </section>
+</Layout>
