@@ -1,0 +1,137 @@
+---
+import {
+  occurrencesInMonth,
+  addMonths,
+  monthKey,
+  calendarWindow,
+  formatTime,
+  type Committee,
+  type Occurrence,
+} from '../lib/meetings';
+
+interface Props {
+  committees: Committee[];
+  month: Date; // first-of-month to render
+  home: Date; // the current real month (first-of)
+  today: Date;
+}
+const { committees, month, home, today } = Astro.props;
+
+const year = month.getFullYear();
+const mIdx = month.getMonth();
+const occ = occurrencesInMonth(committees, year, mIdx);
+
+const byDay = new Map<number, Occurrence[]>();
+for (const o of occ) {
+  const day = o.date.getDate();
+  (byDay.get(day) ?? byDay.set(day, []).get(day)!).push(o);
+}
+
+const daysInMonth = new Date(year, mIdx + 1, 0).getDate();
+const firstDow = new Date(year, mIdx, 1).getDay();
+
+const cells: ({ day: number } | null)[] = [];
+for (let i = 0; i < firstDow; i++) cells.push(null);
+for (let d = 1; d <= daysInMonth; d++) cells.push({ day: d });
+while (cells.length % 7 !== 0) cells.push(null);
+
+const isToday = (d: number) =>
+  today.getFullYear() === year && today.getMonth() === mIdx && today.getDate() === d;
+
+const winKeys = new Set(calendarWindow(home).map(monthKey));
+const prev = addMonths(month, -1);
+const next = addMonths(month, 1);
+const hrefFor = (d: Date) => (monthKey(d) === monthKey(home) ? '/' : `/calendar/${monthKey(d)}`);
+const prevOk = winKeys.has(monthKey(prev));
+const nextOk = winKeys.has(monthKey(next));
+const showToday = monthKey(month) !== monthKey(home);
+
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const DOW = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const DOW_FULL = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+
+const agendaDays = [...byDay.keys()].sort((a, b) => a - b);
+const wdFmt = new Intl.DateTimeFormat('en-US', { weekday: 'short' });
+const isGov = (o: Occurrence) => o.committee.data.type === 'Government body';
+// Prefer acronym; else the distinguishing part after an em-dash; else full name.
+const label = (o: Occurrence) => {
+  const { acronym, name } = o.committee.data;
+  if (acronym) return acronym;
+  const i = name.indexOf('—');
+  return i >= 0 ? name.slice(i + 1).trim() : name;
+};
+---
+
+<div class="cal">
+  <div class="cal-head">
+    <h2 class="cal-title">{MONTHS[mIdx]} <span class="yr">{year}</span></h2>
+    <div class="cal-nav">
+      <a
+        class="cal-btn"
+        href={prevOk ? hrefFor(prev) : undefined}
+        aria-disabled={!prevOk}
+        aria-label={`Previous month: ${MONTHS[prev.getMonth()]} ${prev.getFullYear()}`}
+      >&lsaquo;</a>
+      {showToday && <a class="cal-btn today-btn" href="/">Today</a>}
+      <a
+        class="cal-btn"
+        href={nextOk ? hrefFor(next) : undefined}
+        aria-disabled={!nextOk}
+        aria-label={`Next month: ${MONTHS[next.getMonth()]} ${next.getFullYear()}`}
+      >&rsaquo;</a>
+    </div>
+  </div>
+
+  <div class="cal-grid" role="grid" aria-label={`${MONTHS[mIdx]} ${year} calendar`}>
+    <div class="cal-dow-row" role="row">
+      {DOW.map((d, i) => (
+        <div class="cal-dow" role="columnheader" aria-label={DOW_FULL[i]}>{d}</div>
+      ))}
+    </div>
+    {cells.map((cell) =>
+      cell === null ? (
+        <div class="cal-cell is-pad" aria-hidden="true"></div>
+      ) : (
+        <div
+          class:list={['cal-cell', { 'is-today': isToday(cell.day), 'has-events': byDay.has(cell.day) }]}
+          role="gridcell"
+        >
+          <span class="cal-daynum">{cell.day}</span>
+          {(byDay.get(cell.day) ?? []).map((o) => (
+            <a
+              class:list={['cal-event', { gov: isGov(o) }]}
+              href={`/committees/${o.committee.id}/`}
+              title={`${o.committee.data.name}${formatTime(o.startTime) ? ' · ' + formatTime(o.startTime) : ''}`}
+            >
+              {label(o)}
+              {formatTime(o.startTime) && <span class="ev-time"> {formatTime(o.startTime)}</span>}
+            </a>
+          ))}
+        </div>
+      )
+    )}
+  </div>
+
+  <div class="cal-agenda">
+    {agendaDays.length === 0 ? (
+      <p class="ada-empty">No auto-tracked meetings this month.</p>
+    ) : (
+      agendaDays.map((day) => (
+        <div class:list={['cal-agenda-day', { 'is-today': isToday(day) }]}>
+          <div class="ada-date">
+            <span class="wd">{wdFmt.format(new Date(year, mIdx, day))}</span>
+            <span class="dy">{day}</span>
+          </div>
+          <div class="ada-events">
+            {(byDay.get(day) ?? []).map((o) => (
+              <a class:list={['cal-event', { gov: isGov(o) }]} href={`/committees/${o.committee.id}/`}>
+                {o.committee.data.acronym ? `${o.committee.data.acronym} — ` : ''}{o.committee.data.name}
+                {formatTime(o.startTime) && <span class="ev-time"> · {formatTime(o.startTime)}</span>}
+              </a>
+            ))}
+          </div>
+        </div>
+      ))
+    )}
+  </div>
+</div>

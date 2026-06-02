@@ -18,6 +18,24 @@ const committees = defineCollection({
       .default('Advisory committee'),
     cadence: z.string().optional(),
     time: z.string().optional(),
+    // Optional machine-readable recurrence, used to plot real dates on the calendar.
+    // Only set this when the exact pattern is known; otherwise the body shows as
+    // "date to be confirmed" until Phase 2 ingestion provides concrete dates.
+    schedule: z
+      .object({
+        weekday: z.enum([
+          'Sunday',
+          'Monday',
+          'Tuesday',
+          'Wednesday',
+          'Thursday',
+          'Friday',
+          'Saturday',
+        ]),
+        weeks: z.array(z.number().int().min(1).max(5)).nonempty(),
+        startTime: z.string().optional(),
+      })
+      .optional(),
     agendaAhead: z.string().optional(),
     recordings: z.string().optional(),
     links: z

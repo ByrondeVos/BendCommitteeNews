@@ -1,6 +1,7 @@
 ---
 import { getCollection, render } from 'astro:content';
 import Layout from '../../layouts/Layout.astro';
+import { nextOccurrences, formatTime } from '../../lib/meetings';
 
 export async function getStaticPaths() {
   const committees = await getCollection('committees');
@@ -14,10 +15,17 @@ const { committee } = Astro.props;
 const d = committee.data;
 const { Content } = await render(committee);
 const heading = `${d.acronym ? d.acronym + ' — ' : ''}${d.name}`;
+
+const occ = d.schedule ? nextOccurrences([committee], new Date(), 4) : [];
+const dateFmt = new Intl.DateTimeFormat('en-US', {
+  weekday: 'long',
+  month: 'long',
+  day: 'numeric',
+});
 ---
 
 <Layout title={heading} description={`Meeting information for ${d.name} in Central Oregon.`}>
-  <p class="breadcrumb"><a href="/">&larr; All meetings</a></p>
+  <p class="breadcrumb"><a href="/directory">&larr; Directory</a></p>
 
   <header class="detail-head">
     <div class="card-top">
@@ -66,12 +74,31 @@ const heading = `${d.acronym ? d.acronym + ' — ' : ''}${d.name}`;
 
   <section class="upcoming">
     <h2>Upcoming meetings</h2>
-    <div class="placeholder">
-      <p>
-        <strong>Coming soon.</strong> Automatic tracking of agendas, dates, and
-        recordings for this body is planned for Phase 2 — pulled from official
-        sources and city listservs as they're published.
-      </p>
-    </div>
+    {
+      occ.length > 0 ? (
+        <>
+          <ul class="det-occ">
+            {occ.map((o) => (
+              <li>
+                <span class="o-date">{dateFmt.format(o.date)}</span>
+                {formatTime(o.startTime) && <span class="o-time">{formatTime(o.startTime)}</span>}
+              </li>
+            ))}
+          </ul>
+          <p class="section-sub">
+            Computed from the published recurring schedule. Confirm the agenda
+            at the official link above before attending.
+          </p>
+        </>
+      ) : (
+        <div class="placeholder">
+          <p>
+            <strong>Coming soon.</strong> Automatic tracking of agendas, dates,
+            and recordings for this body is planned for a later phase — pulled
+            from official sources and city listservs as they're published.
+          </p>
+        </div>
+      )
+    }
   </section>
 </Layout>

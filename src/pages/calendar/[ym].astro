@@ -1,0 +1,40 @@
+---
+import { getCollection } from 'astro:content';
+import Layout from '../../layouts/Layout.astro';
+import Calendar from '../../components/Calendar.astro';
+import {
+  firstOfMonth,
+  parseMonthKey,
+  monthKey,
+  calendarWindow,
+} from '../../lib/meetings';
+
+export async function getStaticPaths() {
+  const home = firstOfMonth(new Date());
+  return calendarWindow(home)
+    .filter((d) => monthKey(d) !== monthKey(home))
+    .map((d) => ({ params: { ym: monthKey(d) } }));
+}
+
+const { ym } = Astro.params;
+const committees = await getCollection('committees');
+const today = new Date();
+const home = firstOfMonth(today);
+const month = parseMonthKey(ym!);
+
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const monthLabel = `${MONTHS[month.getMonth()]} ${month.getFullYear()}`;
+---
+
+<Layout title={`${monthLabel} — Meeting calendar`} description={`Transportation-related public meetings in Central Oregon for ${monthLabel}.`}>
+  <p class="breadcrumb"><a href="/">&larr; Calendar home</a></p>
+
+  <section class="hero compact hero-plain">
+    <h1>Meeting calendar</h1>
+    <p class="lede">Dates we can confirm from published schedules.</p>
+  </section>
+
+  <section class="section">
+    <Calendar committees={committees} month={month} home={home} today={today} />
+  </section>
+</Layout>

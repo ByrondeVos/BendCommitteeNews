@@ -1,88 +1,114 @@
 ---
 import { getCollection } from 'astro:content';
 import Layout from '../layouts/Layout.astro';
-import CommitteeCard from '../components/CommitteeCard.astro';
+import Calendar from '../components/Calendar.astro';
+import {
+  firstOfMonth,
+  nextOccurrences,
+  untrackedBodies,
+  formatTime,
+} from '../lib/meetings';
 
-const committees = (await getCollection('committees')).sort((a, b) => {
-  if (a.data.active !== b.data.active) return a.data.active ? -1 : 1;
-  if (a.data.jurisdiction !== b.data.jurisdiction)
-    return a.data.jurisdiction.localeCompare(b.data.jurisdiction);
-  return a.data.name.localeCompare(b.data.name);
-});
+const committees = await getCollection('committees');
+const today = new Date();
+const home = firstOfMonth(today);
+const upcoming = nextOccurrences(committees, today, 4);
+const untracked = untrackedBodies(committees);
 
-const jurisdictions = [...new Set(committees.map((c) => c.data.jurisdiction))].sort();
-const activeCount = committees.filter((c) => c.data.active).length;
+const moFmt = new Intl.DateTimeFormat('en-US', { month: 'short' });
+const wdFmt = new Intl.DateTimeFormat('en-US', { weekday: 'short' });
+const isGov = (type: string) => type === 'Government body';
 ---
 
 <Layout title="Central Oregon Transportation Meetings">
   <section class="hero">
-    <h1>Transportation meetings in Central Oregon, all in one place</h1>
-    <p class="lede">
-      The public meetings &mdash; city councils, county commissioners, advisory
-      committees, and advocacy groups &mdash; where decisions about biking,
-      walking, transit, and roads get made. {activeCount} bodies tracked.
-    </p>
-  </section>
-
-  <section class="controls" aria-label="Filter committees">
-    <input
-      type="search"
-      id="search"
-      class="search"
-      placeholder="Search by name, topic, or acronym…"
-      autocomplete="off"
-    />
-    <div class="filter-row" id="jur-filters">
-      <button class="chip active" data-jur="all" type="button">All</button>
-      {
-        jurisdictions.map((j) => (
-          <button class="chip" data-jur={j} type="button">
-            {j}
-          </button>
-        ))
-      }
+    <div class="hero-band">
+      <div class="hero-copy">
+        <p class="eyebrow">Central Oregon</p>
+        <h1>Know what's happening <em>before</em> it happens</h1>
+        <p class="lede">
+          Every public meeting where biking, walking, transit, and road
+          decisions get made &mdash; gathered into one calendar.
+        </p>
+      </div>
+      <svg class="ridgeline" viewBox="0 0 1200 200" preserveAspectRatio="none" aria-hidden="true">
+        <path
+          d="M0,120 L160,96 L320,128 L480,84 L640,124 L800,80 L960,120 L1120,92 L1200,116 L1200,200 L0,200 Z"
+          fill="#c9ddd1"
+        ></path>
+        <path
+          d="M0,150 L150,118 L300,154 L470,104 L620,150 L800,112 L980,152 L1130,120 L1200,148 L1200,200 L0,200 Z"
+          fill="#7fa395"
+        ></path>
+        <path
+          d="M0,178 L180,150 L300,184 L460,150 L620,188 L760,156 L900,190 L1060,158 L1200,182 L1200,200 L0,200 Z"
+          fill="#2f5d4f"
+        ></path>
+      </svg>
     </div>
   </section>
 
-  <section class="grid" id="grid">
-    {committees.map((c) => <CommitteeCard committee={c} />)}
-  </section>
-  <p class="no-results" id="no-results" hidden>No meetings match that filter.</p>
-</Layout>
-
-<script>
-  const search = document.getElementById('search') as HTMLInputElement;
-  const grid = document.getElementById('grid')!;
-  const cards = Array.from(grid.querySelectorAll<HTMLElement>('.card'));
-  const chips = Array.from(
-    document.querySelectorAll<HTMLButtonElement>('#jur-filters .chip')
-  );
-  const noResults = document.getElementById('no-results')!;
-  let jur = 'all';
-  let q = '';
-
-  function apply() {
-    let visible = 0;
-    for (const card of cards) {
-      const matchJur = jur === 'all' || card.dataset.jurisdiction === jur;
-      const matchQ = !q || (card.dataset.search ?? '').includes(q);
-      const show = matchJur && matchQ;
-      card.hidden = !show;
-      if (show) visible++;
-    }
-    noResults.hidden = visible !== 0;
+  {
+    upcoming.length > 0 && (
+      <section class="section" aria-labelledby="upnext-h">
+        <div class="section-head">
+          <h2 id="upnext-h">Next up</h2>
+          <a class="section-link" href="/directory">All bodies &rarr;</a>
+        </div>
+        <div class="upnext-row">
+          {upcoming.map((o) => (
+            <a class="upnext-card" href={`/committees/${o.committee.id}/`}>
+              <span class:list={['datechip', { gov: isGov(o.committee.data.type) }]}>
+                <span class="mo">{moFmt.format(o.date)}</span>
+                <span class="dy">{o.date.getDate()}</span>
+                <span class="wd">{wdFmt.format(o.date)}</span>
+              </span>
+              <span class="un-body">
+                <span class="un-name">
+                  {o.committee.data.acronym && <span class="un-acr">{o.committee.data.acronym} </span>}
+                  {o.committee.data.name}
+                </span>
+                <span class="un-meta">
+                  {formatTime(o.startTime) ?? 'Time TBD'} · {o.committee.data.jurisdiction}
+                </span>
+              </span>
+            </a>
+          ))}
+        </div>
+      </section>
+    )
   }
 
-  search.addEventListener('input', () => {
-    q = search.value.trim().toLowerCase();
-    apply();
-  });
-  chips.forEach((chip) =>
-    chip.addEventListener('click', () => {
-      chips.forEach((c) => c.classList.remove('active'));
-      chip.classList.add('active');
-      jur = chip.dataset.jur ?? 'all';
-      apply();
-    })
-  );
-</script>
+  <section class="section" aria-labelledby="cal-h">
+    <div class="section-head">
+      <h2 id="cal-h">Meeting calendar</h2>
+      <span class="section-sub" style="margin:0">Dates we can confirm from published schedules.</span>
+    </div>
+    <Calendar committees={committees} month={home} home={home} today={today} />
+  </section>
+
+  {
+    untracked.length > 0 && (
+      <section class="section" aria-labelledby="untracked-h">
+        <div class="section-head">
+          <h2 id="untracked-h">Not yet on the calendar</h2>
+        </div>
+        <div class="untracked">
+          <p>
+            These active bodies meet on schedules we don't yet compute
+            automatically. Until automatic agenda tracking lands, open each
+            body's page for its official schedule and links &mdash; we won't
+            guess a date we can't verify.
+          </p>
+          <ul class="untracked-list">
+            {untracked.map((c) => (
+              <li>
+                <a href={`/committees/${c.id}/`}>{c.data.acronym ?? c.data.name}</a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+    )
+  }
+</Layout>

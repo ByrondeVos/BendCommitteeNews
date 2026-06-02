@@ -4,6 +4,10 @@ jurisdiction: City of Bend
 type: Government body
 cadence: 2nd & 4th Wednesdays
 time: "4:00–6:00 PM"
+schedule:
+  weekday: Wednesday
+  weeks: [2, 4]
+  startTime: "16:00"
 agendaAhead: "Yes"
 recordings: Minutes & Video
 tags: [planning, transportation]
